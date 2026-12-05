@@ -1,5 +1,5 @@
 # Jupyter
-.ipynb_checkpoints/
+
 
 # Python
 __pycache__/
@@ -10,5 +10,3 @@ __pycache__/
 # Pastas de dados
 
 # Editor / sistema
-
-.python-version
