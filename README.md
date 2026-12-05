@@ -1,4 +1,4 @@
-# Detecção de Fraudes em Transações com Cartão de Crédito
+# Study-a-thon 2026 - 1ª edição
 
 ## Estrutura das pastas
 
