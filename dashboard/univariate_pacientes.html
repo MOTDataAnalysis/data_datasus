@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Análise univariada — pacientes da coorte Nexus Cardiometabólico</title>
+<style>
+  .viz-root {
+    color-scheme: light;
+    --page: #f9f9f9;
+    --surface-1: #ffffff;
+    --text-primary: #191919;
+    --text-secondary: #666666;
+    --series-1: #257de0;
+    --muted-fill: #c2c2c2;
+    --grid: #e7e7e7;
+    --axis: #c2c2c2;
+    --border: rgba(11, 11, 11, 0.10);
+    --wash: rgba(120, 120, 120, 0.08);
+    --shadow: 0 4px 16px rgba(0, 0, 0, 0.10);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) .viz-root {
+      color-scheme: dark;
+      --page: #0b0b0b;
+      --surface-1: #191919;
+      --text-primary: #efefef;
+      --text-secondary: #9c9c9c;
+      --series-1: #338ced;
+      --muted-fill: #5e5e5e;
+      --grid: #303030;
+      --axis: #474747;
+      --border: rgba(255, 255, 255, 0.10);
+      --wash: rgba(255, 255, 255, 0.06);
+      --shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+    }
+  }
+  :root[data-theme="dark"] .viz-root {
+    color-scheme: dark;
+    --page: #0b0b0b;
+    --surface-1: #191919;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --series-1: #338ced;
+    --muted-fill: #5e5e5e;
+    --grid: #303030;
+    --axis: #474747;
+    --border: rgba(255, 255, 255, 0.10);
+    --wash: rgba(255, 255, 255, 0.06);
+    --shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--text-primary);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 1240px; margin: 0 auto; padding: 28px 24px 48px; }
+  code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 12px; color: var(--text-secondary); }
+
+  header.page { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; margin-bottom: 20px; }
+  header.page h1 { font-size: 22px; font-weight: 600; margin: 0 0 4px; }
+  header.page p { margin: 0; color: var(--text-secondary); }
+  .badge { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--text-secondary); margin-left: 6px; vertical-align: 2px; }
+
+  button {
+    font: inherit; font-size: 12px; color: var(--text-primary); background: var(--surface-1);
+    border: 1px solid var(--border); border-radius: 6px; padding: 4px 10px; cursor: pointer; white-space: nowrap;
+  }
+  button:hover { background: var(--wash); }
+  button:focus-visible, .hbar-row:focus-visible { outline: 2px solid var(--series-1); outline-offset: 2px; }
+
+  .panel { background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; }
+  .notes { margin-bottom: 20px; }
+  .notes h2 { font-size: 14px; margin: 0 0 6px; }
+  .notes ul { margin: 0; padding-left: 18px; color: var(--text-secondary); }
+  .notes li { margin: 2px 0; }
+
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 28px; }
+  .tile-label { font-size: 13px; color: var(--text-secondary); }
+  .tile-value { font-size: 28px; font-weight: 600; margin: 2px 0; }
+  .tile-sub { font-size: 12px; color: var(--text-secondary); }
+
+  section { margin-top: 32px; }
+  section > h2 { font-size: 18px; font-weight: 600; margin: 0 0 4px; }
+  section > p.lead { margin: 0 0 14px; color: var(--text-secondary); }
+
+  .multiples { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; }
+  figure.card { margin: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .card-head > div { min-width: 0; }
+  .card-head code { display: block; overflow-wrap: anywhere; }
+  .card-head button { flex-shrink: 0; }
+  .card-head h3 { font-size: 14px; font-weight: 600; margin: 0; }
+  .card .stats { margin: 0; font-size: 12px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+  .card figcaption { font-size: 12px; color: var(--text-secondary); }
+  .chart { width: 100%; min-height: 40px; }
+  .chart svg { display: block; overflow: visible; }
+
+  svg .grid { stroke: var(--grid); stroke-width: 1; }
+  svg .axis { stroke: var(--axis); stroke-width: 1; }
+  svg .tick { fill: var(--text-secondary); font-size: 11px; font-variant-numeric: tabular-nums; }
+  svg .bar { fill: var(--series-1); }
+  svg .bar-missing { fill: var(--muted-fill); }
+  svg .bar.is-hot { filter: brightness(1.18); }
+  svg .hit { fill: transparent; outline: none; }
+  svg .hit:focus-visible { stroke: var(--series-1); stroke-width: 1.5; }
+
+  .hbars { display: flex; flex-direction: column; }
+  .hbar-group-title { font-size: 13px; font-weight: 600; margin: 14px 0 4px; }
+  .hbar-group-title:first-child { margin-top: 0; }
+  .hbar-row {
+    display: grid; grid-template-columns: minmax(160px, 36%) 1fr; gap: 14px; align-items: center;
+    min-height: 30px; border-radius: 6px; padding: 0 6px;
+  }
+  .hbar-row.is-hot { background: var(--wash); }
+  .hbar-label { text-align: right; font-size: 13px; line-height: 1.2; }
+  .hbar-label code { display: block; font-size: 11px; }
+  .hbar-track {
+    position: relative; height: 30px; margin-right: 56px;
+    border-left: 1px solid var(--axis);
+    background-image: linear-gradient(to right, var(--grid) 1px, transparent 1px);
+    background-size: 20% 100%;
+  }
+  .hbar-fill { position: absolute; left: 0; top: 7px; height: 16px; min-width: 1px; background: var(--series-1); border-radius: 0 4px 4px 0; }
+  .hbar-row.is-hot .hbar-fill { filter: brightness(1.18); }
+  .hbar-value { position: absolute; top: 50%; transform: translateY(-50%); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .hbar-axis { min-height: 20px; }
+  .hbar-ticks { position: relative; height: 20px; margin-right: 56px; }
+  .hbar-ticks span { position: absolute; top: 2px; transform: translateX(-50%); font-size: 11px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+
+  .table-wrap { overflow-x: auto; margin-top: 6px; }
+  table.data { border-collapse: collapse; width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; }
+  table.data th, table.data td { padding: 5px 8px; border-bottom: 1px solid var(--grid); text-align: right; white-space: nowrap; }
+  table.data th { color: var(--text-secondary); font-weight: 600; }
+  table.data th:first-child, table.data td:first-child { text-align: left; white-space: normal; }
+  table.data td:first-child code { display: block; }
+
+  .tooltip {
+    position: fixed; left: 0; top: 0; z-index: 10; pointer-events: none; max-width: 300px;
+    background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border);
+    border-radius: 8px; box-shadow: var(--shadow); padding: 8px 10px; font-size: 12px;
+  }
+  .tooltip[hidden] { display: none; }
+  .tt-value { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tt-label { color: var(--text-secondary); }
+  .tt-extra { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+
+  footer { margin-top: 36px; font-size: 12px; color: var(--text-secondary); border-top: 1px solid var(--grid); padding-top: 12px; }
+</style>
+</head>
+<body class="viz-root">
+<main>
+  <header class="page">
+    <div>
+      <h1>Análise univariada — pacientes da coorte Nexus Cardiometabólico <span class="badge">exploratória</span></h1>
+      <p id="subtitle"></p>
+    </div>
+    <button id="theme-toggle" type="button" aria-pressed="false">Modo escuro</button>
+  </header>
+
+  <div class="panel notes">
+    <h2>Como ler</h2>
+    <ul>
+      <li>As variáveis da tabela <code>pacientes</code> resumem <strong>todo o período 2022–2025</strong>: descrevem a coorte, mas não servem como covariáveis de base numa análise com data índice (vazamento temporal).</li>
+      <li>Proporções são <strong>na coorte</strong>, não prevalência populacional. A coorte exige ≥2 registros a ≥3 meses, o que já seleciona quem tem mais contato com o SUS.</li>
+      <li>Ausência de registro não é ausência de doença. Nas variáveis <code>*_antes_2022</code>, zero = sem registro anterior nestes sistemas.</li>
+      <li>Privacidade: mínimo e máximo não aparecem (são valores de uma única pessoa); usam-se p1 e p99. Contagens de 1 a 9 aparecem como “&lt;10”, com supressão complementar.</li>
+    </ul>
+  </div>
+
+  <div class="tiles" id="tiles"></div>
+
+  <section>
+    <h2>Distribuição por faixas</h2>
+    <p class="lead">% da coorte em cada faixa. Barra cinza = valor ausente. Passe o mouse (ou use Tab) sobre uma barra para ver o número de pacientes.</p>
+    <div class="multiples" id="multiples"></div>
+  </section>
+
+  <section>
+    <h2>Variáveis binárias (0/1)</h2>
+    <p class="lead">% de pacientes com valor 1. O IC 95% (Wilson) está no tooltip e na tabela; com n tão grande ele mede só o erro aleatório, não os vieses da coorte.</p>
+    <div class="panel">
+      <div class="card-head" style="margin-bottom:8px">
+        <span></span>
+        <button type="button" class="table-toggle" id="binary-toggle" aria-expanded="false">Ver tabela</button>
+      </div>
+      <div id="binary"></div>
+      <div class="table-wrap" id="binary-table" hidden></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Resumo estatístico</h2>
+    <p class="lead">Variáveis contínuas e de contagem. Quantis por interpolação. % zeros = entre os valores válidos.</p>
+    <div class="panel table-wrap" id="summary"></div>
+  </section>
+
+  <footer id="footer"></footer>
+</main>
+<div class="tooltip" id="tooltip" role="status" hidden></div>
+
+<script type="application/json" id="nexus-data">{"meta": {"n_total": 519015, "generated": "05/12/2026 16:19", "source": "interim/pacientes_int.parquet"}, "continuous": [{"col": "ano_nascimento", "label": "Ano de nascimento", "desc": "Ano de nascimento", "stats": {"n_validos": 519015.0, "pct_ausente": 0.0, "media": 1960.7209656753657, "dp": 13.907526589646931, "p1": 1934.0, "p5": 1941.0, "p25": 1951.0, "p50": 1959.0, "p75": 1968.0, "p95": 1988.0, "p99": 2001.0, "assimetria": 0.6968961460529824, "curtose": 0.5413750592049187, "pct_zeros": 0.0}, "bins": [{"faixa": "<1930", "n": 1009.0, "pct": 0.1944067127154321, "missing": false}, {"faixa": "1930–1939", "n": 18520.0, "pct": 3.5682976407232934, "missing": false}, {"faixa": "1940–1949", "n": 85076.0, "pct": 16.391819118907932, "missing": false}, {"faixa": "1950–1959", "n": 163017.0, "pct": 31.40891881737522, "missing": false}, {"faixa": "1960–1969", "n": 135597.0, "pct": 26.125834513453366, "missing": false}, {"faixa": "1970–1979", "n": 63796.0, "pct": 12.291744939934299, "missing": false}, {"faixa": "1980–1989", "n": 28591.0, "pct": 5.508703987360673, "missing": false}, {"faixa": "1990–1999", "n": 16265.0, "pct": 3.133820795160063, "missing": false}, {"faixa": "2000–2009", "n": 7144.0, "pct": 1.3764534743697197, "missing": false}]}, {"col": "idade_indice", "label": "Idade índice (anos)", "desc": "Idade no primeiro registro cardiometabólico de 2022–2025", "stats": {"n_validos": 519015.0, "pct_ausente": 0.0, "media": 61.85590589867345, "dp": 13.915541944014988, "p1": 21.0, "p5": 34.0, "p25": 55.0, "p50": 64.0, "p75": 71.0, "p95": 82.0, "p99": 88.0, "assimetria": -0.7287189763607411, "curtose": 0.6042543724688808, "pct_zeros": 0.0}, "bins": [{"faixa": "18–29", "n": 17592.0, "pct": 3.3894974133695555, "missing": false}, {"faixa": "30–39", "n": 21225.0, "pct": 4.089477182740383, "missing": false}, {"faixa": "40–49", "n": 47986.0, "pct": 9.245590204522028, "missing": false}, {"faixa": "50–59", "n": 103362.0, "pct": 19.91503135747522, "missing": false}, {"faixa": "60–69", "n": 170803.0, "pct": 32.90906813868578, "missing": false}, {"faixa": "70–79", "n": 119879.0, "pct": 23.097405662649443, "missing": false}, {"faixa": "80–89", "n": 34843.0, "pct": 6.713293450092965, "missing": false}, {"faixa": "≥90", "n": 3325.0, "pct": 0.6406365904646302, "missing": false}]}, {"col": "n_datas_evento_cardiometabolico", "label": "Datas c/ registro CM, 2022–25", "desc": "Nº de datas com registro cardiometabólico em 2022–2025 (no SIA, a data é o mês de competência)", "stats": {"n_validos": 519015.0, "pct_ausente": 0.0, "media": 9.099983622824004, "dp": 9.491341084993284, "p1": 2.0, "p5": 2.0, "p25": 3.0, "p50": 6.0, "p75": 12.0, "p95": 31.0, "p99": 45.0, "assimetria": 2.062205553389785, "curtose": 4.0807926544263475, "pct_zeros": 0.0}, "bins": [{"faixa": "2", "n": 102235.0, "pct": 19.697889271022994, "missing": false}, {"faixa": "3", "n": 67144.0, "pct": 12.936813001551014, "missing": false}, {"faixa": "4", "n": 50045.0, "pct": 9.642303208963131, "missing": false}, {"faixa": "5", "n": 33792.0, "pct": 6.510794485708506, "missing": false}, {"faixa": "6–10", "n": 124710.0, "pct": 24.02820727724632, "missing": false}, {"faixa": "11–20", "n": 83502.0, "pct": 16.08855235397821, "missing": false}, {"faixa": "21–50", "n": 57533.0, "pct": 11.085036077955358, "missing": false}, {"faixa": "≥51", "n": 54.0, "pct": 0.010404323574463165, "missing": false}]}, {"col": "n_registros_evento_cardiometabolico", "label": "Registros CM, 2022–25", "desc": "Nº de registros com CID principal de um dos 14 grupos em 2022–2025", "stats": {"n_validos": 519015.0, "pct_ausente": 0.0, "media": 27.431380595936535, "dp": 42.892684002600454, "p1": 2.0, "p5": 2.0, "p25": 6.0, "p50": 13.0, "p75": 35.0, "p95": 94.0, "p99": 182.0, "assimetria": 8.755252393247199, "curtose": 206.50320415441695, "pct_zeros": 0.0}, "bins": [{"faixa": "2", "n": 32031.0, "pct": 6.1714979335857345, "missing": false}, {"faixa": "3", "n": 32351.0, "pct": 6.233153184397368, "missing": false}, {"faixa": "4", "n": 27669.0, "pct": 5.331059795959654, "missing": false}, {"faixa": "5", "n": 23306.0, "pct": 4.490428985674788, "missing": false}, {"faixa": "6–10", "n": 107731.0, "pct": 20.7568182037128, "missing": false}, {"faixa": "11–20", "n": 97136.0, "pct": 18.715451383871372, "missing": false}, {"faixa": "21–50", "n": 120181.0, "pct": 23.15559280560292, "missing": false}, {"faixa": "51–100", "n": 56128.0, "pct": 10.81433099236053, "missing": false}, {"faixa": "≥101", "n": 22482.0, "pct": 4.331666714834832, "missing": false}]}, {"col": "n_cid_cardiometabolicos_distintos_antes_2022", "label": "CIDs CM distintos, 2012–21", "desc": "Nº de códigos CID-10 distintos dos 14 grupos em registros de 2012–2021", "stats": {"n_validos": 519015.0, "pct_ausente": 0.0, "media": 0.661917285627583, "dp": 1.189804801927959, "p1": 0.0, "p5": 0.0, "p25": 0.0, "p50": 0.0, "p75": 1.0, "p95": 3.0, "p99": 5.0, "assimetria": 2.59096549755421, "curtose": 9.445014280508774, "pct_zeros": 65.00255291272892}, "bins": [{"faixa": "0", "n": 337373.0, "pct": 65.00255291272892, "missing": false}, {"faixa": "1", "n": 97745.0, "pct": 18.83278903307226, "missing": false}, {"faixa": "2", "n": 42959.0, "pct": 8.27702474880302, "missing": false}, {"faixa": "3", "n": 21152.0, "pct": 4.07541207864898, "missing": false}, {"faixa": "4", "n": 10445.0, "pct": 2.012465921023477, "missing": false}, {"faixa": "5–9", "n": 9157.0, "pct": 1.764303536506652, "missing": false}, {"faixa": "≥10", "n": 184.0, "pct": 0.035451769216689306, "missing": false}]}, {"col": "n_categorias_cardiometabolicas_distintas_antes_2022", "label": "Categorias CM distintas, 2012–21", "desc": "Nº de categorias CID-10 (3 caracteres) distintas dos 14 grupos em 2012–2021", "stats": {"n_validos": 519015.0, "pct_ausente": 0.0, "media": 0.6008631735113629, "dp": 1.0376129976100263, "p1": 0.0, "p5": 0.0, "p25": 0.0, "p50": 0.0, "p75": 1.0, "p95": 3.0, "p99": 4.0, "assimetria": 2.2957032993964446, "curtose": 6.784302484762523, "pct_zeros": 65.00255291272892}, "bins": [{"faixa": "0", "n": 337373.0, "pct": 65.00255291272892, "missing": false}, {"faixa": "1", "n": 105136.0, "pct": 20.25683265416221, "missing": false}, {"faixa": "2", "n": 43898.0, "pct": 8.45794437540341, "missing": false}, {"faixa": "3", "n": 19275.0, "pct": 3.713765498106991, "missing": false}, {"faixa": "4", "n": 8309.0, "pct": 1.600917121855823, "missing": false}, {"faixa": "5–9", "n": 4994.0, "pct": 0.9622072579790565, "missing": false}, {"faixa": "≥10", "n": 30.0, "pct": 0.005780179763590648, "missing": false}]}, {"col": "n_grupos_cardiometabolicos_distintos_antes_2022", "label": "Grupos CM distintos, 2012–21", "desc": "Nº de grupos cardiometabólicos distintos em 2012–2021", "stats": {"n_validos": 519015.0, "pct_ausente": 0.0, "media": 0.48924790227642745, "dp": 0.7815936433157212, "p1": 0.0, "p5": 0.0, "p25": 0.0, "p50": 0.0, "p75": 1.0, "p95": 2.0, "p99": 3.0, "assimetria": 1.7989670385436904, "curtose": 3.564045658982539, "pct_zeros": 65.00255291272892}, "bins": [{"faixa": "0", "n": 337373.0, "pct": 65.00255291272892, "missing": false}, {"faixa": "1", "n": 126830.0, "pct": 24.436673313873396, "missing": false}, {"faixa": "2", "n": 40671.0, "pct": 7.836189705499841, "missing": false}, {"faixa": "3", "n": 11335.0, "pct": 2.183944587343333, "missing": false}, {"faixa": "≥4", "n": 2806.0, "pct": 0.5406394805545119, "missing": false}]}, {"col": "n_datas_evento_cardiometabolico_antes_2022", "label": "Datas c/ registro CM, 2012–21", "desc": "Nº de datas com registro cardiometabólico em 2012–2021", "stats": {"n_validos": 519015.0, "pct_ausente": 0.0, "media": 1.847515004383303, "dp": 5.285948373022778, "p1": 0.0, "p5": 0.0, "p25": 0.0, "p50": 0.0, "p75": 1.0, "p95": 10.0, "p99": 28.0, "assimetria": 5.822817074157759, "curtose": 51.33793759920266, "pct_zeros": 65.00255291272892}, "bins": [{"faixa": "0", "n": 337373.0, "pct": 65.00255291272892, "missing": false}, {"faixa": "1", "n": 64323.0, "pct": 12.393283431114707, "missing": false}, {"faixa": "2", "n": 32465.0, "pct": 6.255117867499013, "missing": false}, {"faixa": "3–5", "n": 40224.0, "pct": 7.75006502702234, "missing": false}, {"faixa": "6–10", "n": 19905.0, "pct": 3.835149273142395, "missing": false}, {"faixa": "11–20", "n": 14414.0, "pct": 2.7771837037465197, "missing": false}, {"faixa": "21–50", "n": 9753.0, "pct": 1.8791364411433193, "missing": false}, {"faixa": "≥51", "n": 558.0, "pct": 0.10751134360278605, "missing": false}]}, {"col": "ano_primeiro_evento_cardiometabolico_antes_2022", "label": "Ano do 1º registro CM, 2012–21", "desc": "Ano do primeiro registro cardiometabólico em 2012–2021 (vazio = sem registro anterior)", "stats": {"n_validos": 181642.0, "pct_ausente": 65.00255291272892, "media": 2017.7845982757292, "dp": 2.762878553330388, "p1": 2012.0, "p5": 2012.0, "p25": 2016.0, "p50": 2018.0, "p75": 2020.0, "p95": 2021.0, "p99": 2021.0, "assimetria": -0.601459297287833, "curtose": -0.7486241741025538, "pct_zeros": 0.0}, "bins": [{"faixa": "2012", "n": 10649.0, "pct": 2.0517711434158934, "missing": false}, {"faixa": "2013", "n": 8330.0, "pct": 1.6049632476903366, "missing": false}, {"faixa": "2014", "n": 9856.0, "pct": 1.898981724998314, "missing": false}, {"faixa": "2015", "n": 12144.0, "pct": 2.339816768301494, "missing": false}, {"faixa": "2016", "n": 14333.0, "pct": 2.761577218384825, "missing": false}, {"faixa": "2017", "n": 17657.0, "pct": 3.4020211361906685, "missing": false}, {"faixa": "2018", "n": 19215.0, "pct": 3.7022051385798096, "missing": false}, {"faixa": "2019", "n": 27576.0, "pct": 5.313141238692523, "missing": false}, {"faixa": "2020", "n": 24625.0, "pct": 4.74456422261399, "missing": false}, {"faixa": "2021", "n": 37257.0, "pct": 7.178405248403226, "missing": false}, {"faixa": "ausente", "n": 337373.0, "pct": 65.00255291272892, "missing": true}]}, {"col": "ano_primeiro_registro_nexus", "label": "Ano do 1º registro na Nexus", "desc": "Ano do primeiro registro de qualquer tipo na Nexus (desde 2012)", "stats": {"n_validos": 519015.0, "pct_ausente": 0.0, "media": 2017.1038197354605, "dp": 3.4029528309171173, "p1": 2012.0, "p5": 2012.0, "p25": 2014.0, "p50": 2017.0, "p75": 2020.0, "p95": 2023.0, "p99": 2024.0, "assimetria": 0.33926834548732443, "curtose": -0.8322748613361556, "pct_zeros": 0.0}, "bins": [{"faixa": "2012", "n": 48712.0, "pct": 9.38547055480092, "missing": false}, {"faixa": "2013", "n": 31056.0, "pct": 5.983642091269038, "missing": false}, {"faixa": "2014", "n": 54482.0, "pct": 10.497191795998189, "missing": false}, {"faixa": "2015", "n": 58671.0, "pct": 11.304297563654229, "missing": false}, {"faixa": "2016", "n": 56980.0, "pct": 10.978488097646503, "missing": false}, {"faixa": "2017", "n": 53779.0, "pct": 10.361742916871382, "missing": false}, {"faixa": "2018", "n": 43688.0, "pct": 8.417483117058273, "missing": false}, {"faixa": "2019", "n": 38680.0, "pct": 7.452578441856208, "missing": false}, {"faixa": "2020", "n": 28544.0, "pct": 5.499648372397715, "missing": false}, {"faixa": "2021", "n": 32274.0, "pct": 6.218317389670819, "missing": false}, {"faixa": "2022", "n": 31313.0, "pct": 6.033158964577131, "missing": false}, {"faixa": "2023", "n": 22501.0, "pct": 4.335327495351772, "missing": false}, {"faixa": "2024", "n": 14591.0, "pct": 2.811286764351705, "missing": false}, {"faixa": "2025", "n": 3744.0, "pct": 0.7213664344961128, "missing": false}]}, {"col": "n_grupos_cardiometabolicos_2022_2025", "label": "Grupos CM em 2022–25 (derivada)", "desc": "DERIVADA: soma dos 14 marcadores teve_* (nº de grupos com registro em 2022–2025)", "stats": {"n_validos": 519015.0, "pct_ausente": 0.0, "media": 1.5338207951600629, "dp": 0.7284219598716045, "p1": 1.0, "p5": 1.0, "p25": 1.0, "p50": 1.0, "p75": 2.0, "p95": 3.0, "p99": 4.0, "assimetria": 1.4457314542515172, "curtose": 2.6006037137237263, "pct_zeros": 0.0}, "bins": [{"faixa": "1", "n": 302118.0, "pct": 58.20987832721598, "missing": false}, {"faixa": "2", "n": 167495.0, "pct": 32.271706983420515, "missing": false}, {"faixa": "3", "n": 40410.0, "pct": 7.785902141556603, "missing": false}, {"faixa": "4", "n": 7527.0, "pct": 1.4502471026848935, "missing": false}, {"faixa": "≥5", "n": 1465.0, "pct": 0.28226544512200996, "missing": false}]}], "binary": [{"col": "teve_e10_e14", "desc": "E10–E14 Diabetes mellitus", "group": "teve", "n_1": 208338.0, "n_0": 310677.0, "pct": 40.14103638623161, "lo": 40.00775245931998, "hi": 40.27446625313505}, {"col": "teve_e65_e68", "desc": "E65–E68 Obesidade e outras hiperalimentações", "group": "teve", "n_1": 6309.0, "n_0": 512706.0, "pct": 1.2155718042831132, "lo": 1.1861186921780646, "hi": 1.2457470611622443}, {"col": "teve_k760", "desc": "K76.0 Esteatose hepática", "group": "teve", "n_1": 1968.0, "n_0": 517047.0, "pct": 0.3791797924915465, "lo": 0.3628223331044784, "hi": 0.3962717775730592}, {"col": "teve_k758", "desc": "K75.8 Esteato-hepatite não alcoólica (NASH)", "group": "teve", "n_1": 45.0, "n_0": 518970.0, "pct": 0.008670269645385972, "lo": 0.00648028479581031, "hi": 0.011600264757445083}, {"col": "teve_e282", "desc": "E28.2 Síndrome dos ovários policísticos", "group": "teve", "n_1": 99.0, "n_0": 518916.0, "pct": 0.019074593219849136, "lo": 0.01566933966137658, "hi": 0.023219703027974103}, {"col": "teve_i00_i02", "desc": "I00–I02 Febre reumática aguda", "group": "teve", "n_1": 971.0, "n_0": 518044.0, "pct": 0.18708515168155063, "lo": 0.17569178643253963, "hi": 0.19921588615820165}, {"col": "teve_i05_i09", "desc": "I05–I09 Doenças reumáticas crônicas do coração", "group": "teve", "n_1": 7434.0, "n_0": 511581.0, "pct": 1.4323285454177623, "lo": 1.4003605260377325, "hi": 1.465015500971228}, {"col": "teve_i10_i15", "desc": "I10–I15 Doenças hipertensivas", "group": "teve", "n_1": 98219.0, "n_0": 420796.0, "pct": 18.924115873336994, "lo": 18.817781712879935, "hi": 19.03091004302552}, {"col": "teve_i20_i25", "desc": "I20–I25 Doenças isquêmicas do coração", "group": "teve", "n_1": 166680.0, "n_0": 352335.0, "pct": 32.11467876650964, "lo": 31.987784010104775, "hi": 32.241838275249194}, {"col": "teve_i30_i52", "desc": "I30–I52 Outras formas de doença do coração", "group": "teve", "n_1": 150613.0, "n_0": 368402.0, "pct": 29.01900715778927, "lo": 28.89569024740421, "hi": 29.142634645030448}, {"col": "teve_i60_i69", "desc": "I60–I69 Doenças cerebrovasculares", "group": "teve", "n_1": 57102.0, "n_0": 461913.0, "pct": 11.00199416201844, "lo": 10.917152363240369, "hi": 11.087413239390461}, {"col": "teve_i70_i79", "desc": "I70–I79 Doenças das artérias, arteríolas e capilares", "group": "teve", "n_1": 27990.0, "n_0": 491025.0, "pct": 5.392907719430074, "lo": 5.331785857194701, "hi": 5.454689890287867}, {"col": "teve_i80_i89", "desc": "I80–I89 Doenças das veias e vasos linfáticos", "group": "teve", "n_1": 63963.0, "n_0": 455052.0, "pct": 12.323921273951619, "lo": 12.234772100544768, "hi": 12.413628157766613}, {"col": "teve_i95_i99", "desc": "I95–I99 Outros transtornos do aparelho circulatório", "group": "teve", "n_1": 6345.0, "n_0": 512670.0, "pct": 1.222508019999422, "lo": 1.192970978307255, "hi": 1.2527671037904506}, {"col": "criterio_mesmo_grupo", "desc": "Critério estrito: 2 registros do mesmo grupo a ≥3 meses", "group": "criterio", "n_1": 446180.0, "n_0": 72835.0, "pct": 85.96668689729584, "lo": 85.8719268633765, "hi": 86.06091452454476}, {"col": "criterio_mesma_categoria", "desc": "Critério estrito: 2 registros da mesma categoria a ≥3 meses", "group": "criterio", "n_1": 412294.0, "n_0": 106721.0, "pct": 79.43778118166142, "lo": 79.327610595156, "hi": 79.54751600739998}, {"col": "criterio_mesmo_codigo", "desc": "Critério estrito: 2 registros do mesmo código a ≥3 meses", "group": "criterio", "n_1": 390184.0, "n_0": 128831.0, "pct": 75.1777886958951, "lo": 75.0600795581632, "hi": 75.29512513255821}]}</script>
+<script>
+(() => {
+  "use strict";
+  const DATA = JSON.parse(document.getElementById("nexus-data").textContent);
+
+  // ---------- formatação (pt-BR) ----------
+  const nf = (v, d, grouping = true) =>
+    v.toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: grouping });
+  const fmtN = (v) => (v == null ? "<10" : nf(Math.round(v), 0));
+  const pctDigits = (v) => (v != null && v < 1 ? 2 : 1);
+  const fmtPct = (v, d) => (v == null ? "—" : nf(v, d ?? pctDigits(v)) + "%");
+  const fmtStat = (v, d = 2) => (v == null ? "—" : nf(v, d));
+  const isYear = (col) => col.startsWith("ano_");
+  const fmtQ = (v, col) =>
+    v == null ? "—" : v.toLocaleString("pt-BR", { maximumFractionDigits: 1, useGrouping: !isYear(col) });
+
+  // ---------- DOM (texto sempre via textContent) ----------
+  const SVGNS = "http://www.w3.org/2000/svg";
+  function setAttrs(e, attrs) {
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k === "text") e.textContent = v;
+      else e.setAttribute(k, v === true ? "" : String(v));
+    }
+  }
+  function add(e, kids) {
+    for (const k of kids.flat()) if (k != null && k !== false) e.append(k instanceof Node ? k : String(k));
+    return e;
+  }
+  const h = (tag, attrs, ...kids) => { const e = document.createElement(tag); setAttrs(e, attrs); return add(e, kids); };
+  const s = (tag, attrs, ...kids) => { const e = document.createElementNS(SVGNS, tag); setAttrs(e, attrs); return add(e, kids); };
+
+  // ---------- tooltip ----------
+  const tip = document.getElementById("tooltip");
+  let hot = null;
+  function showTip(target, ev, c) {
+    tip.replaceChildren(
+      h("div", { class: "tt-value", text: c.value }),
+      h("div", { class: "tt-label", text: c.label }),
+      ...(c.extras || []).map((t) => h("div", { class: "tt-extra", text: t }))
+    );
+    tip.hidden = false;
+    const r = tip.getBoundingClientRect();
+    let x, y;
+    if (ev && ev.clientX != null) { x = ev.clientX + 14; y = ev.clientY + 14; }
+    else { const b = target.getBoundingClientRect(); x = b.left + b.width / 2 - r.width / 2; y = b.top - r.height - 8; }
+    if (y + r.height > innerHeight - 8) y = ev && ev.clientY != null ? ev.clientY - r.height - 14 : innerHeight - r.height - 8;
+    x = Math.max(8, Math.min(x, innerWidth - r.width - 8));
+    y = Math.max(8, y);
+    tip.style.transform = `translate(${x}px, ${y}px)`;
+  }
+  function bindHover(target, mark, content) {
+    const on = (ev) => {
+      if (hot && hot !== mark) hot.classList.remove("is-hot");
+      hot = mark;
+      mark.classList.add("is-hot");
+      showTip(target, ev, content());
+    };
+    const off = () => { mark.classList.remove("is-hot"); tip.hidden = true; };
+    target.addEventListener("pointerenter", on);
+    target.addEventListener("pointermove", on);
+    target.addEventListener("pointerleave", off);
+    target.addEventListener("focus", () => on(null));
+    target.addEventListener("blur", off);
+  }
+
+  // ---------- gráfico de colunas (distribuição por faixa) ----------
+  function niceStep(max, count) {
+    const raw = max / count;
+    const mag = 10 ** Math.floor(Math.log10(raw));
+    const norm = raw / mag;
+    return (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10) * mag;
+  }
+  function roundedTop(x, y, w, hgt, r) {
+    if (hgt <= 0) return "";
+    r = Math.min(r, w / 2, hgt);
+    return `M${x},${y + hgt}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + hgt}Z`;
+  }
+  function renderColumns(host, v) {
+    const W = Math.max(260, Math.floor(host.clientWidth));
+    const bins = v.bins;
+    const n = bins.length;
+    const left = 40, right = 4, top = 10, plotH = 150;
+    const plotW = W - left - right;
+    const band = plotW / n;
+    const maxLabelW = Math.max(...bins.map((b) => b.faixa.length)) * 6.4;
+    const rotate = maxLabelW > band - 4;
+    const bottom = rotate ? 16 + maxLabelW * 0.66 : 24;
+    const H = top + plotH + bottom;
+    const maxPct = Math.max(1e-9, ...bins.map((b) => b.pct ?? 0));
+    const step = niceStep(maxPct, 4);
+    const yMax = Math.ceil(maxPct / step - 1e-9) * step;
+    const y = (p) => top + plotH - (p / yMax) * plotH;
+    const base = top + plotH;
+    const svg = s("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "group",
+      "aria-label": `${v.label}: % da coorte por faixa` });
+
+    const decimals = step < 1 ? 1 : 0;
+    for (let i = 0; i * step <= yMax + 1e-9; i++) {
+      const t = i * step;
+      const yy = Math.round(y(t)) + 0.5;
+      if (i > 0) svg.append(s("line", { x1: left, x2: W - right, y1: yy, y2: yy, class: "grid" }));
+      svg.append(s("text", { x: left - 6, y: yy, class: "tick", "text-anchor": "end", "dominant-baseline": "middle",
+        text: nf(t, decimals) + "%" }));
+    }
+    svg.append(s("line", { x1: left, x2: W - right, y1: base + 0.5, y2: base + 0.5, class: "axis" }));
+
+    const bw = Math.min(24, Math.max(2, (band - 2) * 0.78));
+    bins.forEach((b, i) => {
+      const cx = left + band * i + band / 2;
+      const hgt = b.pct == null ? 0 : base - y(b.pct);
+      const bar = s("path", { d: roundedTop(cx - bw / 2, base - hgt, bw, hgt, 4), class: b.missing ? "bar bar-missing" : "bar" });
+      svg.append(bar);
+      if (b.n == null) svg.append(s("text", { x: cx, y: base - 4, class: "tick", "text-anchor": "middle", text: "<10" }));
+      svg.append(rotate
+        ? s("text", { x: cx, y: base + 12, class: "tick", "text-anchor": "end", transform: `rotate(-40 ${cx} ${base + 12})`, text: b.faixa })
+        : s("text", { x: cx, y: base + 16, class: "tick", "text-anchor": "middle", text: b.faixa }));
+      const hit = s("rect", { x: left + band * i, y: top, width: band, height: plotH, class: "hit", tabindex: 0,
+        role: "img", "aria-label": `${b.faixa}: ${fmtPct(b.pct)} da coorte, ${fmtN(b.n)} pacientes` });
+      bindHover(hit, bar, () => ({
+        value: b.pct == null ? "célula suprimida" : fmtPct(b.pct),
+        label: `${v.label} · ${b.faixa}`,
+        extras: [`${fmtN(b.n)} pacientes`],
+      }));
+      svg.append(hit);
+    });
+    host.replaceChildren(svg);
+  }
+
+  function distTable(v) {
+    return h("table", { class: "data" },
+      h("thead", {}, h("tr", {}, h("th", { text: "Faixa" }), h("th", { text: "Pacientes" }), h("th", { text: "% da coorte" }))),
+      h("tbody", {}, v.bins.map((b) => h("tr", {},
+        h("td", { text: b.faixa }), h("td", { text: fmtN(b.n) }), h("td", { text: fmtPct(b.pct) })))));
+  }
+
+  function toggle(btn, panel) {
+    btn.addEventListener("click", () => {
+      const open = panel.hidden;
+      panel.hidden = !open;
+      btn.setAttribute("aria-expanded", String(open));
+      btn.textContent = open ? "Ocultar tabela" : "Ver tabela";
+    });
+  }
+
+  // ---------- cabeçalho, destaques ----------
+  const N = DATA.meta.n_total;
+  document.getElementById("subtitle").textContent =
+    `${nf(N, 0)} pacientes adultos · base Nexus Cardiometabólico (SIH/SUS × SIA/SUS), 2022–2025 · gerado em ${DATA.meta.generated}`;
+
+  const byCol = Object.fromEntries(DATA.continuous.map((v) => [v.col, v]));
+  const tiles = [{ label: "Pacientes na coorte", value: nf(N, 0), sub: "≥2 registros cardiometabólicos a ≥3 meses" }];
+  const age = byCol.idade_indice;
+  if (age) tiles.push({ label: "Idade índice, mediana", value: `${fmtQ(age.stats.p50, age.col)} anos`,
+    sub: `IIQ ${fmtQ(age.stats.p25, age.col)}–${fmtQ(age.stats.p75, age.col)}` });
+  const hist = byCol.n_cid_cardiometabolicos_distintos_antes_2022;
+  if (hist) {
+    const zero = hist.bins.find((b) => b.faixa === "0");
+    tiles.push({ label: "Sem registro cardiometabólico antes de 2022", value: fmtPct(hist.stats.pct_zeros),
+      sub: zero && zero.n != null ? `${fmtN(zero.n)} pacientes` : "" });
+  }
+  const grp = byCol.n_grupos_cardiometabolicos_2022_2025;
+  if (grp) {
+    const one = grp.bins.find((b) => b.faixa === "1");
+    if (one && one.pct != null)
+      tiles.push({ label: "Com ≥2 grupos CID em 2022–2025", value: fmtPct(100 - one.pct),
+        sub: `${fmtN(N - one.n)} pacientes (variável derivada)` });
+  }
+  document.getElementById("tiles").append(...tiles.map((t) => h("div", { class: "panel" },
+    h("div", { class: "tile-label", text: t.label }), h("div", { class: "tile-value", text: t.value }),
+    h("div", { class: "tile-sub", text: t.sub }))));
+
+  // ---------- pequenos múltiplos ----------
+  const multiples = document.getElementById("multiples");
+  for (const v of DATA.continuous) {
+    const st = v.stats;
+    const chart = h("div", { class: "chart" });
+    const tableWrap = h("div", { class: "table-wrap", hidden: true }, distTable(v));
+    const btn = h("button", { type: "button", class: "table-toggle", "aria-expanded": "false", text: "Ver tabela" });
+    toggle(btn, tableWrap);
+    const statsText = st
+      ? `mediana ${fmtQ(st.p50, v.col)} · IIQ ${fmtQ(st.p25, v.col)}–${fmtQ(st.p75, v.col)} · p1–p99 ${fmtQ(st.p1, v.col)}–${fmtQ(st.p99, v.col)}` +
+        (st.pct_ausente ? ` · ausente ${fmtPct(st.pct_ausente)}` : "")
+      : "";
+    multiples.append(h("figure", { class: "panel card" },
+      h("div", { class: "card-head" },
+        h("div", {}, h("h3", { text: v.label }), h("code", { text: v.col })), btn),
+      h("p", { class: "stats", text: statsText }),
+      chart,
+      tableWrap,
+      h("figcaption", { text: v.desc })));
+    let lastW = 0;
+    new ResizeObserver(() => {
+      const w = Math.floor(chart.clientWidth);
+      if (w && w !== lastW) { lastW = w; renderColumns(chart, v); }
+    }).observe(chart);
+  }
+
+  // ---------- binárias ----------
+  function renderBinary(host, rows) {
+    const groups = [
+      ["Marcadores de grupo CID-10 (teve_*), 2022–2025", rows.filter((r) => r.group === "teve")],
+      ["Critérios de entrada mais estritos (criterio_*)", rows.filter((r) => r.group === "criterio")],
+    ];
+    const wrap = h("div", { class: "hbars" });
+    for (const [title, list] of groups) {
+      if (!list.length) continue;
+      wrap.append(h("div", { class: "hbar-group-title", text: title }));
+      [...list].sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1)).forEach((r) => {
+        const p = r.pct ?? 0;
+        const fill = h("div", { class: "hbar-fill" });
+        fill.style.width = `${p}%`;
+        const val = h("span", { class: "hbar-value", text: r.pct == null ? "<10" : fmtPct(r.pct) });
+        val.style.left = `calc(${p}% + 6px)`;
+        const row = h("div", { class: "hbar-row", tabindex: 0, role: "img",
+          "aria-label": `${r.desc}: ${fmtPct(r.pct)} (${fmtN(r.n_1)} pacientes)` },
+          h("div", { class: "hbar-label" }, h("span", { text: r.desc }), h("code", { text: r.col })),
+          h("div", { class: "hbar-track" }, fill, val));
+        bindHover(row, row, () => ({
+          value: fmtPct(r.pct, r.pct != null && r.pct < 1 ? 3 : 2),
+          label: r.desc,
+          extras: [`${fmtN(r.n_1)} com valor 1 · ${fmtN(r.n_0)} com 0`,
+            `IC 95%: ${fmtPct(r.lo, r.pct < 1 ? 3 : 2)} a ${fmtPct(r.hi, r.pct < 1 ? 3 : 2)}`],
+        }));
+        wrap.append(row);
+      });
+    }
+    const ticks = h("div", { class: "hbar-ticks" });
+    for (const t of [0, 20, 40, 60, 80, 100]) {
+      const sp = h("span", { text: `${t}%` });
+      sp.style.left = `${t}%`;
+      ticks.append(sp);
+    }
+    wrap.append(h("div", { class: "hbar-row hbar-axis", "aria-hidden": "true" }, h("div", {}), ticks));
+    host.replaceChildren(wrap);
+  }
+  renderBinary(document.getElementById("binary"), DATA.binary);
+
+  const binTable = h("table", { class: "data" },
+    h("thead", {}, h("tr", {}, ["Variável", "Pacientes com 1", "Pacientes com 0", "%", "IC 95% inf.", "IC 95% sup."]
+      .map((t) => h("th", { text: t })))),
+    h("tbody", {}, DATA.binary.map((r) => {
+      const d = r.pct != null && r.pct < 1 ? 3 : 2;
+      return h("tr", {},
+        h("td", {}, h("span", { text: r.desc }), h("code", { text: r.col })),
+        h("td", { text: fmtN(r.n_1) }), h("td", { text: fmtN(r.n_0) }),
+        h("td", { text: fmtPct(r.pct, d) }), h("td", { text: fmtPct(r.lo, d) }), h("td", { text: fmtPct(r.hi, d) }));
+    })));
+  const binTableWrap = document.getElementById("binary-table");
+  binTableWrap.append(binTable);
+  toggle(document.getElementById("binary-toggle"), binTableWrap);
+
+  // ---------- resumo ----------
+  const cols = [
+    ["n válidos", (v) => fmtN(v.stats.n_validos)],
+    ["% ausente", (v) => fmtPct(v.stats.pct_ausente, 1)],
+    ["média", (v) => isYear(v.col) ? fmtQ(v.stats.media, v.col) : fmtStat(v.stats.media)],
+    ["DP", (v) => fmtStat(v.stats.dp)],
+    ["p1", (v) => fmtQ(v.stats.p1, v.col)], ["p5", (v) => fmtQ(v.stats.p5, v.col)],
+    ["p25", (v) => fmtQ(v.stats.p25, v.col)], ["mediana", (v) => fmtQ(v.stats.p50, v.col)],
+    ["p75", (v) => fmtQ(v.stats.p75, v.col)], ["p95", (v) => fmtQ(v.stats.p95, v.col)],
+    ["p99", (v) => fmtQ(v.stats.p99, v.col)],
+    ["assimetria", (v) => fmtStat(v.stats.assimetria)], ["curtose", (v) => fmtStat(v.stats.curtose)],
+    ["% zeros", (v) => fmtPct(v.stats.pct_zeros, 1)],
+  ];
+  document.getElementById("summary").append(h("table", { class: "data" },
+    h("thead", {}, h("tr", {}, h("th", { text: "Variável" }), cols.map(([t]) => h("th", { text: t })))),
+    h("tbody", {}, DATA.continuous.map((v) => h("tr", {},
+      h("td", {}, h("span", { text: v.label }), h("code", { text: v.col })),
+      cols.map(([, f]) => h("td", { text: f(v) })))))));
+
+  document.getElementById("footer").textContent =
+    `Fonte dos dados: Precision Data, base Nexus Cardiometabólico (linkage SIH/SUS × SIA/SUS, DATASUS), versão 2026.11; ` +
+    `Oliveira et al., Pharmacoepidemiol Drug Saf 2026;35(6):e70391. Somente agregados; células de 1 a 9 suprimidas. ` +
+    `Gerado por scripts/univariate_pacientes.py a partir de ${DATA.meta.source}.`;
+
+  // ---------- tema ----------
+  const root = document.documentElement;
+  const themeBtn = document.getElementById("theme-toggle");
+  const dark = () => (root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches);
+  const syncTheme = () => { themeBtn.textContent = dark() ? "Modo claro" : "Modo escuro"; themeBtn.setAttribute("aria-pressed", String(dark())); };
+  themeBtn.addEventListener("click", () => { root.dataset.theme = dark() ? "light" : "dark"; syncTheme(); });
+  syncTheme();
+})();
+</script>
+</body>
+</html>
