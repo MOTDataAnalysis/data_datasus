@@ -6,10 +6,13 @@ __pycache__/
 *.pyc
 .venv/
 .env
+*mp4
+*poster.pdf
 
 # Pastas de dados
 dataset/*.parquet
 dataset/*.txt
+dashboard/
 
 # Editor / sistema
 .vscode/
